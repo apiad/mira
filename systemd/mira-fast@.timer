@@ -1,0 +1,10 @@
+[Unit]
+Description=mira FTS reindex every 60s for %i
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=60
+Unit=mira-fast@%i.service
+
+[Install]
+WantedBy=timers.target

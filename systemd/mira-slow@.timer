@@ -1,0 +1,10 @@
+[Unit]
+Description=mira full reindex every 5 min for %i
+
+[Timer]
+OnBootSec=300
+OnUnitActiveSec=300
+Unit=mira-slow@%i.service
+
+[Install]
+WantedBy=timers.target

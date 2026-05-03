@@ -1,0 +1,11 @@
+[Unit]
+Description=mira FTS-only reindex of %i
+After=default.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.config/mira/%i/root
+ExecStart=%h/.local/bin/mira index --paths_only
+StandardOutput=journal
+StandardError=journal
+Nice=10
