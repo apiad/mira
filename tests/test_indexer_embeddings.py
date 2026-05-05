@@ -31,6 +31,22 @@ def test_idempotent_full_index_skips_unchanged(tmp_root: Path):
     assert stats.chunks_embedded == 0
 
 
+def test_full_reindex_repopulates_chunks_and_vectors(tmp_root: Path):
+    cfg = load_config(tmp_root)
+    first = run_index(cfg, paths_only=False, full=False)
+    assert first.chunks_embedded > 0
+
+    second = run_index(cfg, paths_only=False, full=True)
+    assert second.chunks_embedded > 0
+
+    db = open_db(cfg)
+    try:
+        assert chunks(db).count() == second.chunks_embedded
+        assert vectors(db).count() == second.chunks_embedded
+    finally:
+        db.close()
+
+
 def test_model_mismatch_aborts(tmp_root: Path):
     cfg = load_config(tmp_root)
     db = open_db(cfg)

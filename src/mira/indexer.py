@@ -83,7 +83,7 @@ def _upsert_document(docs_coll, cfg: Config, path: Path) -> bool:
     return not same_content
 
 
-def _drop_chunks_for_doc(chunks_coll, vec_store, doc_id: str) -> None:
+def _drop_chunks_for_doc(docs_coll, chunks_coll, vec_store, doc_id: str) -> None:
     try:
         query = chunks_coll.query().where(q("doc_id") == doc_id)
         results = chunks_coll._run(query.execute())
@@ -95,6 +95,12 @@ def _drop_chunks_for_doc(chunks_coll, vec_store, doc_id: str) -> None:
                 pass
     except Exception as e:
         log.debug("drop_chunks failed for %s: %s", doc_id, e)
+    # Keep DocBody.chunk_count in sync with the actual chunk store so
+    # _embed_pending re-embeds this doc on the next pass.
+    body = _existing_body(docs_coll, doc_id)
+    if body is not None and body.chunk_count != 0:
+        body.chunk_count = 0
+        docs_coll.index(id=doc_id, body=body)
 
 
 def _gc_deleted(docs_coll, chunks_coll, vec_store, seen: set[str]) -> int:
@@ -105,7 +111,7 @@ def _gc_deleted(docs_coll, chunks_coll, vec_store, seen: set[str]) -> int:
                 docs_coll.drop(d.id)
             except Exception:
                 pass
-            _drop_chunks_for_doc(chunks_coll, vec_store, d.id)
+            _drop_chunks_for_doc(docs_coll, chunks_coll, vec_store, d.id)
             deleted += 1
     return deleted
 
@@ -184,7 +190,7 @@ def _run_locked(db: BeaverDB, cfg: Config, *, paths_only: bool, full: bool) -> I
             continue
         if changed or full:
             stats.files_changed += 1
-            _drop_chunks_for_doc(chunks_coll, vec_store, doc_id)
+            _drop_chunks_for_doc(docs_coll, chunks_coll, vec_store, doc_id)
 
     stats.files_deleted = _gc_deleted(docs_coll, chunks_coll, vec_store, seen)
 
